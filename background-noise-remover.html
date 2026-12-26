@@ -1,0 +1,920 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Background Noise Remover</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;600&family=Noto+Sans+Bengali:wght@400;600&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #eef1f4;
+        --panel: #ffffff;
+        --panel-2: #f4f7f9;
+        --ink: #17202a;
+        --muted: #5b6b7a;
+        --line: #d9e1e8;
+        --accent: #0e7c86;
+        --accent-ink: #ffffff;
+        --amber: #b97a0c;
+        --wave-before: #9db2c1;
+        --wave-after: #0e7c86;
+        --danger: #b3261e;
+        --shadow: 0 18px 44px rgba(23, 42, 58, 0.10);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d1218;
+          --panel: #151d26;
+          --panel-2: #1a242f;
+          --ink: #edf3f7;
+          --muted: #9db0bf;
+          --line: #273645;
+          --accent: #2bb3a3;
+          --accent-ink: #06231f;
+          --amber: #f0b44a;
+          --wave-before: #5d7488;
+          --wave-after: #2bb3a3;
+          --danger: #ff8a80;
+          --shadow: 0 18px 44px rgba(0, 0, 0, 0.38);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Archivo", "Noto Sans Bengali", system-ui, sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button, input, select { font: inherit; }
+      button { cursor: pointer; }
+      button:disabled { cursor: not-allowed; opacity: 0.45; }
+      :focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+
+      .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 18px 56px; }
+      .hero { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px; margin-bottom: 22px; }
+      h1 { font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.05; margin: 0; letter-spacing: -0.02em; font-weight: 800; max-width: 16ch; }
+      h1 .hl { color: var(--accent); }
+      .bangla { font-family: "Noto Sans Bengali", sans-serif; color: var(--muted); margin: 10px 0 0; font-size: 1.02rem; }
+      .privacy { font-family: "IBM Plex Mono", monospace; font-size: 0.8rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; background: var(--panel); white-space: nowrap; }
+      .privacy b { color: var(--accent); }
+
+      .grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 18px; align-items: start; }
+      @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+      .card { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); padding: 22px; }
+      .card h2 { margin: 0 0 4px; font-size: 1.08rem; font-weight: 700; }
+      .card .sub { margin: 0 0 16px; color: var(--muted); font-size: 0.92rem; line-height: 1.45; }
+
+      .drop {
+        border: 2px dashed var(--line); border-radius: 16px; background: var(--panel-2);
+        padding: 30px 18px; text-align: center; transition: border-color 0.15s, background 0.15s;
+      }
+      .drop.over { border-color: var(--accent); }
+      .drop svg { color: var(--accent); }
+      .drop p { margin: 10px 0 2px; font-weight: 600; }
+      .drop .formats { margin: 0; color: var(--muted); font-size: 0.85rem; font-weight: 400; }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        min-height: 46px; padding: 11px 20px; border-radius: 12px; border: 1px solid var(--line);
+        background: var(--panel); color: var(--ink); font-weight: 600; font-size: 0.97rem; text-decoration: none;
+      }
+      .btn:hover:not(:disabled) { border-color: var(--accent); }
+      .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      .btn.primary:hover:not(:disabled) { filter: brightness(1.07); }
+      .btn.big { width: 100%; min-height: 56px; font-size: 1.08rem; border-radius: 14px; }
+      .drop .btn { margin-top: 16px; }
+      .alt-row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+      .alt-row .btn { flex: 1 1 160px; }
+      .rec-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--danger); flex: none; }
+      .recording .rec-dot { animation: pulse 1s infinite; }
+      @keyframes pulse { 50% { opacity: 0.25; } }
+      @media (prefers-reduced-motion: reduce) { .recording .rec-dot { animation: none; } }
+
+      .fileinfo { display: none; margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; }
+      .fileinfo.show { display: block; }
+      .fileinfo .name { font-weight: 700; word-break: break-all; }
+      .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+      .meta span { font-family: "IBM Plex Mono", monospace; font-size: 0.78rem; color: var(--muted); background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
+
+      .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+      .preset { min-height: 42px; padding: 9px 15px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); font-weight: 600; font-size: 0.92rem; }
+      .preset.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+      .control { margin-bottom: 18px; }
+      .control .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+      .control label { font-weight: 600; }
+      .control .val { font-family: "IBM Plex Mono", monospace; font-size: 0.88rem; color: var(--accent); font-weight: 600; }
+      .control .hint { color: var(--muted); font-size: 0.85rem; margin: 2px 0 6px; line-height: 1.4; }
+      input[type="range"] { width: 100%; min-height: 36px; accent-color: var(--accent); margin: 0; }
+
+      .toggles { display: grid; gap: 6px; margin: 4px 0 20px; }
+      .toggle { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); cursor: pointer; }
+      .toggle input { width: 21px; height: 21px; accent-color: var(--accent); flex: none; margin: 0; }
+      .toggle .t-label { font-weight: 600; font-size: 0.95rem; }
+      .toggle .t-hint { display: block; color: var(--muted); font-size: 0.82rem; font-weight: 400; }
+
+      .progress { display: none; margin-top: 16px; }
+      .progress.show { display: block; }
+      .progress .bar { height: 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); overflow: hidden; }
+      .progress .fill { height: 100%; width: 0%; background: var(--accent); border-radius: 999px; transition: width 0.15s linear; }
+      .progress .ptext { font-family: "IBM Plex Mono", monospace; font-size: 0.82rem; color: var(--muted); margin-top: 7px; }
+
+      .status { margin-top: 14px; font-size: 0.93rem; line-height: 1.45; min-height: 1.2em; }
+      .status.error { color: var(--danger); font-weight: 600; }
+      .status.ok { color: var(--accent); font-weight: 600; }
+
+      .results { margin-top: 18px; display: none; }
+      .results.show { display: block; }
+      .wave-block { margin-bottom: 18px; }
+      .wave-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+      .wave-head .wlabel { font-weight: 700; }
+      .wave-head .wstat { font-family: "IBM Plex Mono", monospace; font-size: 0.8rem; color: var(--muted); text-align: right; }
+      canvas.wave { width: 100%; height: 92px; display: block; background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; cursor: pointer; }
+      .wave-block.active canvas.wave { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+      .wave-block.empty { opacity: 0.55; }
+      .wave-block.empty canvas.wave { cursor: default; }
+
+      .player { display: flex; align-items: center; gap: 14px; border-top: 1px solid var(--line); padding-top: 18px; flex-wrap: wrap; }
+      .play-btn { width: 56px; height: 56px; border-radius: 50%; border: none; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex: none; }
+      .play-btn:hover:not(:disabled) { filter: brightness(1.07); }
+      .seek-wrap { flex: 1 1 200px; }
+      .seek-wrap input { width: 100%; }
+      .time { font-family: "IBM Plex Mono", monospace; font-size: 0.85rem; color: var(--muted); white-space: nowrap; }
+      .ab { display: flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+      .ab button { min-height: 46px; padding: 10px 18px; border: none; background: var(--panel-2); color: var(--ink); font-weight: 600; }
+      .ab button.active { background: var(--accent); color: var(--accent-ink); }
+      .ab button:disabled { opacity: 0.45; }
+
+      .download-row { display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap; align-items: center; }
+      .download-row .btn.primary { flex: 1 1 240px; min-height: 54px; font-size: 1.05rem; }
+      .download-note { color: var(--muted); font-size: 0.86rem; flex: 1 1 200px; line-height: 1.45; }
+
+      .tips { margin-top: 18px; }
+      .tips ul { margin: 0; padding-left: 20px; color: var(--muted); line-height: 1.65; font-size: 0.94rem; }
+      .tips b { color: var(--ink); }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="hero">
+        <div>
+          <h1>Clean the <span class="hl">background noise</span> from your voice</h1>
+          <p class="bangla">ভয়েস রেকর্ডিং থেকে ফ্যান, রাস্তা আর ঘরের নয়েজ কমিয়ে পরিষ্কার অডিও ডাউনলোড করুন।</p>
+        </div>
+        <p class="privacy"><b>●</b> Runs on your device — no upload</p>
+      </header>
+
+      <div class="grid">
+        <section class="card" aria-labelledby="step1">
+          <h2 id="step1">1 · Add your audio</h2>
+          <p class="sub">Voice notes, video voice-over, podcast or interview — anything with speech and unwanted noise behind it.</p>
+
+          <div class="drop" id="drop">
+            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>
+            </svg>
+            <p>Drop an audio file here</p>
+            <p class="formats">MP3, WAV, M4A, OGG, WebM or FLAC</p>
+            <button class="btn" id="browseBtn" type="button">Choose file</button>
+            <input type="file" id="fileInput" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.flac,.aac" hidden />
+          </div>
+
+          <div class="alt-row">
+            <button class="btn" id="recordBtn" type="button"><span class="rec-dot" aria-hidden="true"></span><span id="recordLabel">Record from mic</span></button>
+            <button class="btn" id="sampleBtn" type="button">Try a noisy sample</button>
+          </div>
+
+          <div class="fileinfo" id="fileInfo">
+            <div class="name" id="fileName"></div>
+            <div class="meta" id="fileMeta"></div>
+          </div>
+          <p class="status" id="status" aria-live="polite"></p>
+        </section>
+
+        <section class="card" aria-labelledby="step2">
+          <h2 id="step2">2 · Choose how strong</h2>
+          <p class="sub">Start with a preset, then fine-tune. You can re-clean as many times as you like.</p>
+
+          <div class="presets" role="group" aria-label="Presets">
+            <button class="preset" type="button" data-preset="light">Light</button>
+            <button class="preset active" type="button" data-preset="balanced">Balanced</button>
+            <button class="preset" type="button" data-preset="strong">Strong</button>
+            <button class="preset" type="button" data-preset="fan">Fan / AC noise</button>
+          </div>
+
+          <div class="control">
+            <div class="row"><label for="strength">Noise reduction</label><span class="val" id="strengthVal">65%</span></div>
+            <p class="hint">Higher removes more noise, but can make the voice sound thin.</p>
+            <input type="range" id="strength" min="0" max="100" value="65" />
+          </div>
+
+          <div class="control">
+            <div class="row"><label for="natural">Keep natural sound</label><span class="val" id="naturalVal">45%</span></div>
+            <p class="hint">Leaves a little room sound so pauses don't feel dead or robotic.</p>
+            <input type="range" id="natural" min="0" max="100" value="45" />
+          </div>
+
+          <div class="control">
+            <div class="row"><label for="clarity">Voice clarity</label><span class="val" id="clarityVal">35%</span></div>
+            <p class="hint">Brightens speech so words cut through on phone speakers.</p>
+            <input type="range" id="clarity" min="0" max="100" value="35" />
+          </div>
+
+          <div class="toggles">
+            <label class="toggle">
+              <input type="checkbox" id="rumble" checked />
+              <span><span class="t-label">Remove low rumble</span><span class="t-hint">Fan, AC, traffic and handling thumps</span></span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="hum" />
+              <span><span class="t-label">Remove electric hum</span><span class="t-hint">50 Hz buzz from chargers and lights</span></span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="autovol" checked />
+              <span><span class="t-label">Auto volume</span><span class="t-hint">Bring the cleaned voice up to a good level</span></span>
+            </label>
+          </div>
+
+          <button class="btn primary big" id="cleanBtn" type="button" disabled>Remove background noise</button>
+
+          <div class="progress" id="progress">
+            <div class="bar"><div class="fill" id="progressFill"></div></div>
+            <div class="ptext" id="progressText">Cleaning… 0%</div>
+          </div>
+        </section>
+      </div>
+
+      <section class="card results" id="results" aria-labelledby="step3">
+        <h2 id="step3">3 · Listen &amp; download</h2>
+        <p class="sub">Tap a waveform to jump to that spot. Switch between Original and Cleaned while it plays to hear the difference.</p>
+
+        <div class="wave-block" id="blockOriginal">
+          <div class="wave-head"><span class="wlabel">Original</span><span class="wstat" id="statOriginal"></span></div>
+          <canvas class="wave" id="waveOriginal" aria-label="Original waveform — tap to seek"></canvas>
+        </div>
+
+        <div class="wave-block empty" id="blockCleaned">
+          <div class="wave-head"><span class="wlabel">Cleaned</span><span class="wstat" id="statCleaned">Not cleaned yet</span></div>
+          <canvas class="wave" id="waveCleaned" aria-label="Cleaned waveform — tap to seek"></canvas>
+        </div>
+
+        <div class="player">
+          <button class="play-btn" id="playBtn" type="button" aria-label="Play">
+            <svg id="playIcon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <div class="seek-wrap"><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek" /></div>
+          <span class="time" id="timeLabel">0:00 / 0:00</span>
+          <div class="ab" role="group" aria-label="Compare">
+            <button type="button" id="abOriginal" class="active">Original</button>
+            <button type="button" id="abCleaned" disabled>Cleaned</button>
+          </div>
+        </div>
+
+        <div class="download-row">
+          <a class="btn primary" id="downloadBtn" href="#" download aria-disabled="true" style="pointer-events:none;opacity:.45">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>
+            Download cleaned audio
+          </a>
+          <p class="download-note" id="downloadNote">Clean the audio first — the download will be a high-quality WAV file you can use in any video editor.</p>
+        </div>
+      </section>
+
+      <section class="card tips" aria-labelledby="tipsTitle">
+        <h2 id="tipsTitle">For the cleanest result</h2>
+        <ul>
+          <li><b>Leave 1 second of silence</b> at the start of the recording — the tool learns the noise from your quiet moments.</li>
+          <li><b>Voice too thin or watery?</b> Lower Noise reduction, or raise Keep natural sound, and clean again.</li>
+          <li><b>Fan or AC still audible?</b> Try the Fan / AC preset with Strong reduction.</li>
+          <li>Music and singing are harder to separate than speech — use Light for those.</li>
+        </ul>
+      </section>
+    </main>
+
+    <audio id="player" preload="metadata"></audio>
+
+    <script>
+      "use strict";
+
+      var $ = function (id) { return document.getElementById(id); };
+      var els = {
+        drop: $("drop"), fileInput: $("fileInput"), browseBtn: $("browseBtn"),
+        recordBtn: $("recordBtn"), recordLabel: $("recordLabel"), sampleBtn: $("sampleBtn"),
+        fileInfo: $("fileInfo"), fileName: $("fileName"), fileMeta: $("fileMeta"),
+        status: $("status"), cleanBtn: $("cleanBtn"),
+        strength: $("strength"), natural: $("natural"), clarity: $("clarity"),
+        strengthVal: $("strengthVal"), naturalVal: $("naturalVal"), clarityVal: $("clarityVal"),
+        rumble: $("rumble"), hum: $("hum"), autovol: $("autovol"),
+        progress: $("progress"), progressFill: $("progressFill"), progressText: $("progressText"),
+        results: $("results"), blockOriginal: $("blockOriginal"), blockCleaned: $("blockCleaned"),
+        waveOriginal: $("waveOriginal"), waveCleaned: $("waveCleaned"),
+        statOriginal: $("statOriginal"), statCleaned: $("statCleaned"),
+        player: $("player"), playBtn: $("playBtn"), playIcon: $("playIcon"),
+        seek: $("seek"), timeLabel: $("timeLabel"),
+        abOriginal: $("abOriginal"), abCleaned: $("abCleaned"),
+        downloadBtn: $("downloadBtn"), downloadNote: $("downloadNote")
+      };
+
+      var state = {
+        fileName: "",
+        buffer: null,            // decoded AudioBuffer (original)
+        channels: null,          // Float32Array[] original samples
+        sampleRate: 0,
+        originalUrl: null,
+        cleanedUrl: null,
+        cleanedChannels: null,
+        active: "original",      // which source the player holds
+        busy: false,
+        dirtySettings: false
+      };
+
+      function setStatus(msg, kind) {
+        els.status.textContent = msg || "";
+        els.status.className = "status" + (kind ? " " + kind : "");
+      }
+      function fmtTime(sec) {
+        if (!isFinite(sec) || sec < 0) sec = 0;
+        var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+        return m + ":" + (s < 10 ? "0" : "") + s;
+      }
+      function fmtSize(bytes) {
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + " KB";
+        return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+      }
+
+      /* ---------- WAV encoding ---------- */
+      function encodeWav(channels, sampleRate) {
+        var nCh = channels.length, len = channels[0].length;
+        var bytes = 44 + len * nCh * 2;
+        var buf = new ArrayBuffer(bytes), view = new DataView(buf);
+        function wstr(off, s) { for (var i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); }
+        wstr(0, "RIFF"); view.setUint32(4, bytes - 8, true); wstr(8, "WAVE");
+        wstr(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+        view.setUint16(22, nCh, true); view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * nCh * 2, true); view.setUint16(32, nCh * 2, true);
+        view.setUint16(34, 16, true); wstr(36, "data"); view.setUint32(40, len * nCh * 2, true);
+        var off = 44;
+        for (var i = 0; i < len; i++) {
+          for (var c = 0; c < nCh; c++) {
+            var v = Math.max(-1, Math.min(1, channels[c][i]));
+            view.setInt16(off, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+            off += 2;
+          }
+        }
+        return new Blob([buf], { type: "audio/wav" });
+      }
+
+      /* ---------- FFT (iterative, radix-2) ---------- */
+      function fft(re, im, invert) {
+        var n = re.length, i, j, len, ang, wr, wi, tr, ti, ur, ui, vr, vi;
+        for (i = 1, j = 0; i < n; i++) {
+          var bit = n >> 1;
+          for (; j & bit; bit >>= 1) j ^= bit;
+          j ^= bit;
+          if (i < j) {
+            var t = re[i]; re[i] = re[j]; re[j] = t;
+            t = im[i]; im[i] = im[j]; im[j] = t;
+          }
+        }
+        for (len = 2; len <= n; len <<= 1) {
+          ang = (invert ? 2 : -2) * Math.PI / len;
+          wr = Math.cos(ang); wi = Math.sin(ang);
+          for (i = 0; i < n; i += len) {
+            ur = 1; ui = 0;
+            for (j = 0; j < len / 2; j++) {
+              var a = i + j, b = i + j + len / 2;
+              vr = re[b] * ur - im[b] * ui;
+              vi = re[b] * ui + im[b] * ur;
+              re[b] = re[a] - vr; im[b] = im[a] - vi;
+              re[a] += vr; im[a] += vi;
+              tr = ur * wr - ui * wi; ui = ur * wi + ui * wr; ur = tr;
+            }
+          }
+        }
+        if (invert) for (i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+      }
+
+      /* ---------- Noise reduction: spectral gating ---------- */
+      function nextFrame() {
+        return new Promise(function (res) { setTimeout(res, 0); });
+      }
+
+      async function cleanChannel(samples, sampleRate, opts, onProgress) {
+        var N = sampleRate >= 16000 ? 2048 : 1024;
+        var hop = N / 4, bins = N / 2 + 1;
+        var win = new Float64Array(N);
+        for (var i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
+
+        var pad = N;
+        var total = samples.length + pad * 2;
+        var frames = Math.floor((total - N) / hop) + 1;
+        var re = new Float64Array(N), im = new Float64Array(N);
+
+        function loadFrame(f) {
+          var start = f * hop - pad;
+          for (var k = 0; k < N; k++) {
+            var idx = start + k;
+            var v = (idx >= 0 && idx < samples.length) ? samples[idx] : 0;
+            re[k] = v * win[k]; im[k] = 0;
+          }
+        }
+
+        /* Pass 1 — frame energies, to find the quiet moments */
+        var energies = new Float32Array(frames);
+        var firstReal = Math.ceil(pad / hop), lastReal = frames - firstReal;
+        for (var f = 0; f < frames; f++) {
+          var start = f * hop - pad, sum = 0, cnt = 0;
+          for (var k = 0; k < N; k += 4) {
+            var idx = start + k;
+            if (idx >= 0 && idx < samples.length) { sum += samples[idx] * samples[idx]; cnt++; }
+          }
+          energies[f] = cnt ? sum / cnt : 0;
+        }
+        var sorted = Array.prototype.slice.call(energies.subarray(firstReal, Math.max(firstReal + 1, lastReal))).sort(function (a, b) { return a - b; });
+        var quietThresh = sorted[Math.floor(sorted.length * 0.12)] || 0;
+
+        /* Pass 2 — noise profile from quiet frames (+ average level as a safety cap) */
+        var noise = new Float64Array(bins), noiseCount = 0;
+        var avg = new Float64Array(bins), avgCount = 0;
+        var quietFrames = [];
+        for (f = firstReal; f < lastReal; f++) if (energies[f] <= quietThresh) quietFrames.push(f);
+        if (!quietFrames.length) quietFrames.push(firstReal);
+        var qStep = Math.max(1, Math.floor(quietFrames.length / 300));
+        var aStep = Math.max(1, Math.floor(frames / 200));
+        for (var qi = 0; qi < quietFrames.length; qi += qStep) {
+          loadFrame(quietFrames[qi]); fft(re, im, false);
+          for (var b = 0; b < bins; b++) noise[b] += Math.hypot(re[b], im[b]);
+          noiseCount++;
+        }
+        for (f = firstReal; f < lastReal; f += aStep) {
+          loadFrame(f); fft(re, im, false);
+          for (b = 0; b < bins; b++) avg[b] += Math.hypot(re[b], im[b]);
+          avgCount++;
+        }
+        for (b = 0; b < bins; b++) {
+          noise[b] /= Math.max(1, noiseCount);
+          var cap = (avg[b] / Math.max(1, avgCount)) * 0.85;
+          if (noise[b] > cap) noise[b] = cap;
+        }
+        onProgress(0.06);
+
+        /* Per-bin fixed factors: rumble cut, hum notch, presence bell */
+        var base = new Float64Array(bins), bell = new Float64Array(bins);
+        for (b = 0; b < bins; b++) {
+          var freq = b * sampleRate / N, factor = 1;
+          if (opts.rumble) {
+            if (freq < 60) factor = 0.12;
+            else if (freq < 130) factor = 0.12 + 0.88 * (freq - 60) / 70;
+          } else if (freq < 35) factor = 0.3;
+          if (opts.hum) {
+            for (var h = 50; h <= 350; h += 50) {
+              if (Math.abs(freq - h) <= sampleRate / N) factor *= 0.08;
+            }
+          }
+          base[b] = factor;
+          var oct = Math.log2(Math.max(freq, 1) / 3500);
+          bell[b] = Math.exp(-(oct * oct) / (2 * 0.75 * 0.75));
+        }
+
+        var overSub = 0.5 + opts.strength * 2.3;          // how far above the noise floor we cut
+        var floorGain = 0.02 + opts.natural * 0.23;       // what survives in pauses
+        var out = new Float64Array(frames * hop + N);
+        var norm = new Float64Array(frames * hop + N);
+        var prevGain = new Float64Array(bins).fill(1);
+        var rawGain = new Float64Array(bins), smoothGain = new Float64Array(bins);
+
+        /* Pass 3 — spectral gating with overlap-add */
+        for (f = 0; f < frames; f++) {
+          loadFrame(f); fft(re, im, false);
+          for (b = 0; b < bins; b++) {
+            var mag = Math.hypot(re[b], im[b]);
+            var ratio = mag > 1e-12 ? (overSub * noise[b]) / mag : 10;
+            var g = Math.sqrt(Math.max(1 - ratio * ratio, floorGain * floorGain));
+            rawGain[b] = Math.min(1, g);
+          }
+          for (b = 0; b < bins; b++) {
+            var g0 = rawGain[Math.max(0, b - 1)], g1 = rawGain[b], g2 = rawGain[Math.min(bins - 1, b + 1)];
+            var gs = 0.25 * g0 + 0.5 * g1 + 0.25 * g2;
+            /* time smoothing: close fast, open a little slower to avoid pumping */
+            var alpha = gs < prevGain[b] ? 0.55 : 0.35;
+            prevGain[b] = prevGain[b] + alpha * (gs - prevGain[b]);
+            smoothGain[b] = prevGain[b];
+          }
+          for (b = 0; b < N; b++) {
+            var bin = b < bins ? b : N - b;
+            var presence = 1 + opts.clarity * 0.55 * bell[bin] * smoothGain[bin];
+            var scale = smoothGain[bin] * base[bin] * presence;
+            re[b] *= scale; im[b] *= scale;
+          }
+          fft(re, im, true);
+          var oStart = f * hop;
+          for (k = 0; k < N; k++) {
+            out[oStart + k] += re[k] * win[k];
+            norm[oStart + k] += win[k] * win[k];
+          }
+          if (f % 160 === 159) {
+            onProgress(0.06 + 0.94 * (f / frames));
+            await nextFrame();
+          }
+        }
+        var result = new Float32Array(samples.length);
+        for (i = 0; i < samples.length; i++) {
+          var p = i + pad;
+          result[i] = norm[p] > 1e-8 ? out[p] / norm[p] : 0;
+        }
+        onProgress(1);
+        return result;
+      }
+
+      function quietFloorDb(channels) {
+        var ch = channels[0], winLen = 2048, rms = [];
+        for (var i = 0; i + winLen <= ch.length; i += winLen) {
+          var sum = 0;
+          for (var k = 0; k < winLen; k++) sum += ch[i + k] * ch[i + k];
+          rms.push(Math.sqrt(sum / winLen));
+        }
+        if (!rms.length) return -90;
+        rms.sort(function (a, b) { return a - b; });
+        var take = Math.max(1, Math.floor(rms.length * 0.1)), acc = 0;
+        for (i = 0; i < take; i++) acc += rms[i];
+        return 20 * Math.log10(acc / take + 1e-9);
+      }
+
+      /* ---------- Waveforms ---------- */
+      function drawWave(canvas, channels, colorVar) {
+        var dpr = window.devicePixelRatio || 1;
+        var w = canvas.clientWidth, h = canvas.clientHeight;
+        if (!w || !channels) return;
+        canvas.width = w * dpr; canvas.height = h * dpr;
+        var ctx = canvas.getContext("2d");
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+        var color = getComputedStyle(document.documentElement).getPropertyValue(colorVar).trim();
+        ctx.fillStyle = color;
+        var ch = channels[0], buckets = Math.max(40, Math.floor(w / 3));
+        var per = Math.max(1, Math.floor(ch.length / buckets));
+        var barW = w / buckets, mid = h / 2;
+        for (var i = 0; i < buckets; i++) {
+          var peak = 0, start = i * per;
+          var step = Math.max(1, Math.floor(per / 64));
+          for (var k = start; k < Math.min(ch.length, start + per); k += step) {
+            var a = Math.abs(ch[k]); if (a > peak) peak = a;
+          }
+          var bh = Math.max(2, peak * (h - 14));
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(i * barW + 0.5, mid - bh / 2, Math.max(1, barW - 1.5), bh, 2);
+          else ctx.rect(i * barW + 0.5, mid - bh / 2, Math.max(1, barW - 1.5), bh);
+          ctx.fill();
+        }
+      }
+      function redrawWaves() {
+        if (state.channels) drawWave(els.waveOriginal, state.channels, "--wave-before");
+        if (state.cleanedChannels) drawWave(els.waveCleaned, state.cleanedChannels, "--wave-after");
+      }
+      var resizeTimer;
+      window.addEventListener("resize", function () {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(redrawWaves, 150);
+      });
+
+      /* ---------- Loading audio ---------- */
+      var audioCtx = null;
+      function getCtx() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        return audioCtx;
+      }
+
+      async function loadBlob(blob, name) {
+        setStatus("Reading audio…");
+        try {
+          var arrayBuf = await blob.arrayBuffer();
+          var buffer = await getCtx().decodeAudioData(arrayBuf);
+          if (!buffer.length) throw new Error("empty");
+          state.fileName = name;
+          state.buffer = buffer;
+          state.sampleRate = buffer.sampleRate;
+          state.channels = [];
+          for (var c = 0; c < buffer.numberOfChannels; c++) {
+            state.channels.push(new Float32Array(buffer.getChannelData(c)));
+          }
+          state.cleanedChannels = null;
+          state.dirtySettings = false;
+          if (state.originalUrl) URL.revokeObjectURL(state.originalUrl);
+          if (state.cleanedUrl) { URL.revokeObjectURL(state.cleanedUrl); state.cleanedUrl = null; }
+          state.originalUrl = URL.createObjectURL(blob);
+
+          els.fileName.textContent = name;
+          els.fileMeta.innerHTML = "";
+          [fmtTime(buffer.duration) + " long",
+           buffer.numberOfChannels === 1 ? "Mono" : buffer.numberOfChannels + " channels",
+           (buffer.sampleRate / 1000).toFixed(1) + " kHz",
+           fmtSize(blob.size)].forEach(function (t) {
+            var s = document.createElement("span"); s.textContent = t; els.fileMeta.appendChild(s);
+          });
+          els.fileInfo.classList.add("show");
+          els.results.classList.add("show");
+          els.cleanBtn.disabled = false;
+          els.abCleaned.disabled = true;
+          els.blockCleaned.classList.add("empty");
+          els.statCleaned.textContent = "Not cleaned yet";
+          els.statOriginal.textContent = "Noise floor " + quietFloorDb(state.channels).toFixed(0) + " dB";
+          setDownload(null);
+          switchSource("original", 0, false);
+          requestAnimationFrame(redrawWaves);
+          setStatus("Ready. Pick a strength and press “Remove background noise”.", "ok");
+          els.results.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        } catch (e) {
+          setStatus("Could not read that file. Try an MP3, WAV or M4A recording.", "error");
+        }
+      }
+
+      function setDownload(url, sizeBytes) {
+        if (url) {
+          var base = state.fileName.replace(/\.[^.]+$/, "") || "audio";
+          els.downloadBtn.href = url;
+          els.downloadBtn.download = base + "-cleaned.wav";
+          els.downloadBtn.style.pointerEvents = "";
+          els.downloadBtn.style.opacity = "";
+          els.downloadBtn.removeAttribute("aria-disabled");
+          els.downloadNote.textContent = "WAV file, " + fmtSize(sizeBytes) + " — ready for CapCut, Premiere, YouTube or WhatsApp voice-over.";
+        } else {
+          els.downloadBtn.href = "#";
+          els.downloadBtn.style.pointerEvents = "none";
+          els.downloadBtn.style.opacity = ".45";
+          els.downloadBtn.setAttribute("aria-disabled", "true");
+          els.downloadNote.textContent = "Clean the audio first — the download will be a high-quality WAV file you can use in any video editor.";
+        }
+      }
+
+      /* ---------- Player (A/B compare) ---------- */
+      function switchSource(which, seekTo, autoplay) {
+        var url = which === "cleaned" ? state.cleanedUrl : state.originalUrl;
+        if (!url) return;
+        var wasPlaying = autoplay != null ? autoplay : !els.player.paused;
+        var pos = seekTo != null ? seekTo : (els.player.currentTime || 0);
+        state.active = which;
+        els.abOriginal.classList.toggle("active", which === "original");
+        els.abCleaned.classList.toggle("active", which === "cleaned");
+        els.blockOriginal.classList.toggle("active", which === "original");
+        els.blockCleaned.classList.toggle("active", which === "cleaned");
+        if (els.player.src !== url) {
+          els.player.src = url;
+          els.player.addEventListener("loadedmetadata", function once() {
+            els.player.removeEventListener("loadedmetadata", once);
+            try { els.player.currentTime = Math.min(pos, els.player.duration || pos); } catch (e) {}
+            if (wasPlaying) els.player.play().catch(function () {});
+          });
+        } else {
+          try { els.player.currentTime = pos; } catch (e) {}
+          if (wasPlaying) els.player.play().catch(function () {});
+        }
+      }
+      els.abOriginal.addEventListener("click", function () { if (state.active !== "original") switchSource("original"); });
+      els.abCleaned.addEventListener("click", function () { if (state.active !== "cleaned") switchSource("cleaned"); });
+
+      els.playBtn.addEventListener("click", function () {
+        if (!els.player.src) return;
+        if (els.player.paused) els.player.play().catch(function () {});
+        else els.player.pause();
+      });
+      function syncPlayIcon() {
+        var playing = !els.player.paused && !els.player.ended;
+        els.playIcon.innerHTML = playing
+          ? '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>'
+          : '<path d="M8 5v14l11-7z"/>';
+        els.playBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
+      }
+      els.player.addEventListener("play", syncPlayIcon);
+      els.player.addEventListener("pause", syncPlayIcon);
+      els.player.addEventListener("ended", syncPlayIcon);
+      els.player.addEventListener("timeupdate", function () {
+        var d = els.player.duration || 0;
+        if (d) els.seek.value = Math.round(1000 * els.player.currentTime / d);
+        els.timeLabel.textContent = fmtTime(els.player.currentTime) + " / " + fmtTime(d);
+      });
+      els.player.addEventListener("loadedmetadata", function () {
+        els.timeLabel.textContent = fmtTime(els.player.currentTime) + " / " + fmtTime(els.player.duration);
+      });
+      els.seek.addEventListener("input", function () {
+        var d = els.player.duration || 0;
+        if (d) { els.player.currentTime = d * els.seek.value / 1000; }
+      });
+      function waveSeek(canvas, which) {
+        canvas.addEventListener("click", function (ev) {
+          if (which === "cleaned" && !state.cleanedChannels) return;
+          var rect = canvas.getBoundingClientRect();
+          var ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+          var dur = state.buffer ? state.buffer.duration : 0;
+          switchSource(which, ratio * dur, true);
+        });
+      }
+      waveSeek(els.waveOriginal, "original");
+      waveSeek(els.waveCleaned, "cleaned");
+
+      /* ---------- Controls ---------- */
+      var presets = {
+        light:    { strength: 35, natural: 70, clarity: 20, rumble: true,  hum: false },
+        balanced: { strength: 65, natural: 45, clarity: 35, rumble: true,  hum: false },
+        strong:   { strength: 90, natural: 20, clarity: 45, rumble: true,  hum: true },
+        fan:      { strength: 82, natural: 30, clarity: 30, rumble: true,  hum: false }
+      };
+      function syncSliderLabels() {
+        els.strengthVal.textContent = els.strength.value + "%";
+        els.naturalVal.textContent = els.natural.value + "%";
+        els.clarityVal.textContent = els.clarity.value + "%";
+      }
+      function markDirty() {
+        document.querySelectorAll(".preset").forEach(function (b) { b.classList.remove("active"); });
+        if (state.cleanedChannels && !state.dirtySettings) {
+          state.dirtySettings = true;
+          setStatus("Settings changed — press “Remove background noise” again to apply them.");
+        }
+      }
+      [els.strength, els.natural, els.clarity].forEach(function (s) {
+        s.addEventListener("input", function () { syncSliderLabels(); markDirty(); });
+      });
+      [els.rumble, els.hum, els.autovol].forEach(function (t) {
+        t.addEventListener("change", markDirty);
+      });
+      document.querySelectorAll(".preset").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var p = presets[btn.dataset.preset];
+          els.strength.value = p.strength; els.natural.value = p.natural; els.clarity.value = p.clarity;
+          els.rumble.checked = p.rumble; els.hum.checked = p.hum;
+          syncSliderLabels();
+          document.querySelectorAll(".preset").forEach(function (b) { b.classList.toggle("active", b === btn); });
+          if (state.cleanedChannels) {
+            state.dirtySettings = true;
+            setStatus("Preset changed — press “Remove background noise” again to apply it.");
+          }
+        });
+      });
+      syncSliderLabels();
+
+      /* ---------- Cleaning ---------- */
+      els.cleanBtn.addEventListener("click", async function () {
+        if (!state.channels || state.busy) return;
+        state.busy = true;
+        els.cleanBtn.disabled = true;
+        els.cleanBtn.textContent = "Cleaning…";
+        els.progress.classList.add("show");
+        els.player.pause();
+        setStatus("");
+        var opts = {
+          strength: els.strength.value / 100,
+          natural: els.natural.value / 100,
+          clarity: els.clarity.value / 100,
+          rumble: els.rumble.checked,
+          hum: els.hum.checked
+        };
+        try {
+          var cleaned = [];
+          var nCh = state.channels.length;
+          for (var c = 0; c < nCh; c++) {
+            var out = await cleanChannel(state.channels[c], state.sampleRate, opts, function (frac) {
+              var overall = (c + frac) / nCh;
+              els.progressFill.style.width = Math.round(overall * 100) + "%";
+              els.progressText.textContent = "Cleaning… " + Math.round(overall * 100) + "%";
+            });
+            cleaned.push(out);
+          }
+          /* level: auto volume to -1 dB peak, otherwise just prevent clipping */
+          var peak = 0;
+          cleaned.forEach(function (ch) {
+            for (var i = 0; i < ch.length; i++) { var a = Math.abs(ch[i]); if (a > peak) peak = a; }
+          });
+          if (peak > 0.001) {
+            var gain = els.autovol.checked ? Math.min(0.89 / peak, 4) : (peak > 0.99 ? 0.99 / peak : 1);
+            if (gain !== 1) cleaned.forEach(function (ch) {
+              for (var i = 0; i < ch.length; i++) ch[i] *= gain;
+            });
+          }
+          state.cleanedChannels = cleaned;
+          state.dirtySettings = false;
+          if (state.cleanedUrl) URL.revokeObjectURL(state.cleanedUrl);
+          var blob = encodeWav(cleaned, state.sampleRate);
+          state.cleanedUrl = URL.createObjectURL(blob);
+          els.abCleaned.disabled = false;
+          els.blockCleaned.classList.remove("empty");
+          var before = quietFloorDb(state.channels), after = quietFloorDb(cleaned);
+          var drop = Math.max(0, before - after);
+          els.statCleaned.textContent = "Noise floor " + after.toFixed(0) + " dB · " + drop.toFixed(0) + " dB quieter";
+          setDownload(state.cleanedUrl, blob.size);
+          drawWave(els.waveCleaned, cleaned, "--wave-after");
+          switchSource("cleaned", 0, false);
+          setStatus("Done — background noise reduced by about " + drop.toFixed(0) + " dB. Press play and compare.", "ok");
+          els.results.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        } catch (e) {
+          setStatus("Something went wrong while cleaning. Try a shorter file.", "error");
+        } finally {
+          state.busy = false;
+          els.cleanBtn.disabled = false;
+          els.cleanBtn.textContent = "Remove background noise";
+          els.progress.classList.remove("show");
+          els.progressFill.style.width = "0%";
+        }
+      });
+
+      /* ---------- File input / drag & drop ---------- */
+      els.browseBtn.addEventListener("click", function () { els.fileInput.click(); });
+      els.fileInput.addEventListener("change", function () {
+        var f = els.fileInput.files[0];
+        if (f) loadBlob(f, f.name);
+        els.fileInput.value = "";
+      });
+      ["dragenter", "dragover"].forEach(function (ev) {
+        els.drop.addEventListener(ev, function (e) { e.preventDefault(); els.drop.classList.add("over"); });
+      });
+      ["dragleave", "drop"].forEach(function (ev) {
+        els.drop.addEventListener(ev, function (e) { e.preventDefault(); els.drop.classList.remove("over"); });
+      });
+      els.drop.addEventListener("drop", function (e) {
+        var f = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) loadBlob(f, f.name);
+      });
+
+      /* ---------- Microphone recording ---------- */
+      var recorder = null, recChunks = [], recStream = null, recTimer = null, recStart = 0;
+      els.recordBtn.addEventListener("click", async function () {
+        if (recorder && recorder.state === "recording") { recorder.stop(); return; }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+          setStatus("Microphone recording is not available in this browser. Upload a file instead.", "error");
+          return;
+        }
+        try {
+          recStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+          });
+        } catch (e) {
+          setStatus("Microphone permission was blocked. Allow it in your browser, or upload a file.", "error");
+          return;
+        }
+        recChunks = [];
+        recorder = new MediaRecorder(recStream);
+        recorder.addEventListener("dataavailable", function (e) { if (e.data.size) recChunks.push(e.data); });
+        recorder.addEventListener("stop", function () {
+          clearInterval(recTimer);
+          els.recordBtn.classList.remove("recording");
+          els.recordLabel.textContent = "Record from mic";
+          recStream.getTracks().forEach(function (t) { t.stop(); });
+          var blob = new Blob(recChunks, { type: recorder.mimeType || "audio/webm" });
+          if (blob.size) loadBlob(blob, "mic-recording.webm");
+        });
+        recorder.start();
+        recStart = Date.now();
+        els.recordBtn.classList.add("recording");
+        els.recordLabel.textContent = "Stop · 0:00";
+        setStatus("Recording raw audio (browser noise filter off) — speak, then press Stop.");
+        recTimer = setInterval(function () {
+          els.recordLabel.textContent = "Stop · " + fmtTime((Date.now() - recStart) / 1000);
+        }, 500);
+      });
+
+      /* ---------- Noisy sample (synthetic voice + fan + hum) ---------- */
+      els.sampleBtn.addEventListener("click", function () {
+        var sr = 44100, dur = 7, len = sr * dur;
+        var out = new Float32Array(len);
+        var seed = 1234567;
+        function rand() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x40000000 - 1; }
+        var lp = 0;
+        var syllables = [
+          [0.9, 0.42, 118], [1.42, 0.3, 132], [1.82, 0.5, 112], [2.5, 0.34, 126],
+          [2.94, 0.55, 108], [3.8, 0.4, 124], [4.3, 0.3, 138], [4.7, 0.6, 110],
+          [5.6, 0.38, 122], [6.08, 0.5, 104]
+        ];
+        for (var i = 0; i < len; i++) {
+          var t = i / sr;
+          /* fan: low-passed noise + hiss + mains hum */
+          lp += 0.06 * (rand() - lp);
+          var v = lp * 0.85 + rand() * 0.018 + Math.sin(2 * Math.PI * 50 * t) * 0.022 + Math.sin(2 * Math.PI * 100 * t) * 0.01;
+          for (var s = 0; s < syllables.length; s++) {
+            var st = syllables[s][0], sd = syllables[s][1], f0 = syllables[s][2];
+            if (t >= st && t < st + sd) {
+              var lt = (t - st) / sd;
+              var env = Math.min(1, lt / 0.12) * Math.min(1, (1 - lt) / 0.18);
+              var pitch = f0 * (1 + 0.04 * Math.sin(2 * Math.PI * 5 * t) - 0.06 * lt);
+              var voice = 0;
+              for (var h = 1; h <= 14; h++) {
+                var formant = Math.exp(-Math.pow(h * pitch - 750, 2) / (2 * 550 * 550))
+                            + 0.6 * Math.exp(-Math.pow(h * pitch - 2400, 2) / (2 * 700 * 700));
+                voice += Math.sin(2 * Math.PI * pitch * h * t + h * 0.7) * formant / h;
+              }
+              v += voice * env * 0.16 + rand() * 0.006 * env;
+            }
+          }
+          out[i] = v;
+        }
+        var peak = 0;
+        for (i = 0; i < len; i++) peak = Math.max(peak, Math.abs(out[i]));
+        for (i = 0; i < len; i++) out[i] *= 0.9 / peak;
+        loadBlob(encodeWav([out], sr), "noisy-sample-voice.wav");
+      });
+    </script>
+  </body>
+</html>
